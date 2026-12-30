@@ -17,4 +17,4 @@ jobs:
       - run: npm run build
       - shell: bash
         env: { MANWE_TRACE: '1' }
-        run: bad=0; for i in $(seq 14); do timeout 60 node test/e2e/browser.mjs > out.txt 2>&1 || { bad=1; cat out.txt; }; done; exit $bad
+        run: bad=0; for i in $(seq 32); do timeout 60 node test/e2e/browser.mjs > out.txt 2>&1 || { bad=1; cat out.txt; }; done; exit $bad
