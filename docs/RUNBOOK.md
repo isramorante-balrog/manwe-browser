@@ -35,7 +35,7 @@ Resultado esperado: `✓ Logged in to github.com account <tu usuario>`. Si no ap
 
 ```powershell
 $Repo   = 'isramorante-balrog/manwe-browser'
-$Tag    = 'v1.0.0'
+$Tag    = 'v1.0.1'
 $Folder = Join-Path $HOME 'Downloads' "manwe-$Tag"
 New-Item -ItemType Directory -Path $Folder -Force | Out-Null
 gh release download $Tag --repo $Repo --pattern '*win-x64.exe' --pattern 'SHA256SUMS.txt' --dir $Folder
@@ -353,10 +353,10 @@ Resultado esperado: `windows`, `linux` y `macos` en verde, y los dos `publish` o
 
 **11.1 Notas y número de versión**
 
-La 1.0.0 ya tiene los suyos. Para otra, agrega a `CHANGELOG.md` una sección `## 1.0.1`, de donde salen las notas, y compruébala con `node scripts/release-notes.mjs 1.0.1`.
+La 1.0.1 ya tiene los suyos. Para otra, agrega a `CHANGELOG.md` una sección `## 1.0.2`, de donde salen las notas, y compruébala con `node scripts/release-notes.mjs 1.0.2`.
 
 ```powershell
-$Version = '1.0.1'
+$Version = '1.0.2'
 npm version $Version --no-git-tag-version
 git add package.json package-lock.json CHANGELOG.md
 git commit -m "Version $Version"
@@ -392,16 +392,16 @@ Resultado esperado, con siete instaladores y la lista de huellas:
 
 ```json
 {
-  "tag": "v1.0.0",
+  "tag": "v1.0.1",
   "draft": false,
   "files": [
-    "Manwe-1.0.0-linux-amd64.deb",
-    "Manwe-1.0.0-linux-x86_64.AppImage",
-    "Manwe-1.0.0-mac-arm64.dmg",
-    "Manwe-1.0.0-mac-x64.dmg",
-    "Manwe-1.0.0-win-arm64.exe",
-    "Manwe-1.0.0-win-x64.exe",
-    "Manwe-1.0.0-win-x64.zip",
+    "Manwe-1.0.1-linux-amd64.deb",
+    "Manwe-1.0.1-linux-x86_64.AppImage",
+    "Manwe-1.0.1-mac-arm64.dmg",
+    "Manwe-1.0.1-mac-x64.dmg",
+    "Manwe-1.0.1-win-arm64.exe",
+    "Manwe-1.0.1-win-x64.exe",
+    "Manwe-1.0.1-win-x64.zip",
     "SHA256SUMS.txt"
   ]
 }

@@ -29,7 +29,12 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 const file = (n: string) => path.join(app.getPath('userData'), n);
 const linkIn = (argv: string[]) => argv.slice(1).find(a => isWeb(a) && URL.canParse(a));
 let win: BrowserWindow, tabs: Tabs, pending = linkIn(process.argv);
-app.on('second-instance', (_e, argv) => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.focus(); const u = linkIn(argv); if (u) tabs.open({ url: u }); });
+let leaving = false;
+app.on('second-instance', (_e, argv) => {
+  // Opened again while it was still closing: it comes back as soon as this one ends.
+  if (leaving) { const u = linkIn(argv); app.relaunch({ ...(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {}), args: [...(app.isPackaged ? [] : [app.getAppPath()]), ...(u ? [u] : [])] }); app.exit(0); return; }
+  if (!win || win.isDestroyed()) { pending ??= linkIn(argv); return; }
+  if (win.isMinimized()) win.restore(); win.focus(); const u = linkIn(argv); if (u) tabs.open({ url: u }); });
 app.on('open-url', (e, u) => { e.preventDefault(); if (tabs) tabs.open({ url: u }); else pending = u; });
 
 void app.whenReady().then(async () => {
@@ -214,13 +219,16 @@ void app.whenReady().then(async () => {
   menu();
 
   /* ---------- the end ---------- */
-  let sure = false;
   win.on('close', e => {
-    if (!sure && (claude.busy || call.state.on || downs.busy)) {
+    if (!leaving && (claude.busy || call.state.on || downs.busy)) {
       const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: [L('Cerrar', 'Close'), L('Seguir', 'Stay')], defaultId: 1, cancelId: 1, message: L('¿Cerrar Manwë?', 'Close Manwë?'), detail: L('Hay una tarea de Claude, una llamada o una descarga en marcha, y se detendrá.', 'A task of Claude, a call or a download is running, and it will stop.') });
       if (r) { e.preventDefault(); return; }
     }
-    sure = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll();
+    if (leaving) return;
+    leaving = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll();
+    // Everything is saved by now, so nothing may keep it half closed: the next opening would find it still there.
+    web.flushStorageData(); void web.cookies.flushStore().catch(() => { /* it goes on */ });
+    setTimeout(() => { flushAll(); app.exit(0); }, 3000);
   });
   win.on('closed', () => { app.quit(); }); app.on('window-all-closed', () => { app.quit(); });
   app.on('before-quit', () => { flushAll(); speech.close(); });

@@ -1,7 +1,7 @@
 {
   "name": "manwe-browser",
   "productName": "Manwe",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Free and open source Chromium browser without ads, driven by Claude through your own API key: projects, spending limits, call notes and scheduled tasks.",
   "license": "MIT",
   "author": {

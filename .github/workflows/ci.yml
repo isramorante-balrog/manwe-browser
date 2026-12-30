@@ -21,7 +21,7 @@ jobs:
       - run: npm run check
       - run: npm run build
       - name: The browser
-        run: eval "$RUN npm run test:e2e"
+        run: eval "$RUN npm run test:e2e" && eval "$RUN node test/e2e/closing.mjs"
       - name: Claude, with a simulated service
         run: eval "$RUN npm run test:claude"
       - uses: actions/cache@v5

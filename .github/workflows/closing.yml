@@ -1,7 +1,7 @@
 # Repeats the closing of the browser on one system, to find what happens only now and then.
 name: Closing
 on:
-  push: { branches: ['claude/**'], paths: [test/e2e/closing.mjs, test/e2e/kit.mjs, .github/workflows/closing.yml] }
+  push: { branches: ['claude/**'], paths: [test/e2e/closing.mjs, test/e2e/kit.mjs, src/main/main.ts, .github/workflows/closing.yml] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:

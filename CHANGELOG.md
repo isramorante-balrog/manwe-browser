@@ -1,5 +1,15 @@
 # Cambios / Changelog
 
+## 1.0.1
+
+**Español**
+- Manwë ya no se queda a medio cerrar. Si algo tarda en terminar, se cierra del todo a los tres segundos, con todo guardado.
+- Si lo abres otra vez mientras todavía se está cerrando, vuelve a abrir en lugar de no hacer nada.
+
+**English**
+- Manwë no longer stays half closed. If something takes long to finish, it closes completely after three seconds, with everything saved.
+- If you open it again while it is still closing, it opens again instead of doing nothing.
+
 ## 1.0.0
 
 **Español**

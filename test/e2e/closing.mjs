@@ -14,4 +14,11 @@ await test(`it closes soon and opens again, ${times} times`, async () => {
   }
   console.log(`  took ${took.join(' ')} ms`); assert.ok(Math.max(...took) < 5000, 'one was slow');
 });
+await test('something stuck does not keep it half closed', async () => {
+  const b = await launch({ data }), p = b.app.process(); let gone = 0; p.once('exit', () => { gone = Date.now(); }); const at = Date.now();
+  void b.app.evaluate(({ app, BrowserWindow }) => { app.on('will-quit', e => { e.preventDefault(); }); BrowserWindow.getAllWindows()[0].close(); }).catch(() => {});
+  while (!gone && Date.now() - at < 12000) await wait(20);
+  if (!gone) p.kill('SIGKILL'); assert.ok(gone && gone - at > 2500 && gone - at < 6000, `${gone - at} ms`);
+  const c = await launch({ data }); assert.ok((await c.shape()).tabs.length); await c.close();
+});
 summary('Closing'); w.close(); await wait(300); rmSync(data, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); process.exit();
