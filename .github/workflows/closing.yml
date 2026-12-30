@@ -6,7 +6,7 @@ on:
 permissions: { contents: read }
 jobs:
   closing:
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -15,6 +15,6 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: node test/e2e/closing.mjs 10
       - shell: bash
+        env: { MANWE_TRACE: '1' }
         run: bad=0; for i in $(seq 14); do timeout 60 node test/e2e/browser.mjs > out.txt 2>&1 || { bad=1; cat out.txt; }; done; exit $bad

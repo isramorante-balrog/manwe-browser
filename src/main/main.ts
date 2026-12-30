@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, session, shell, type MenuItemConstructorOptions, type Session } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hostOf, inSites, isWeb } from '../shared/address.ts';
@@ -30,6 +30,9 @@ const file = (n: string) => path.join(app.getPath('userData'), n);
 const linkIn = (argv: string[]) => argv.slice(1).find(a => isWeb(a) && URL.canParse(a));
 let win: BrowserWindow, tabs: Tabs, pending = linkIn(process.argv);
 let leaving = false;
+const trace = (t: string) => { if (!app.isPackaged && process.env.MANWE_TRACE) writeSync(2, `TRACE ${Date.now() % 1e6} ${t}\n`); };
+for (const n of ['before-quit', 'will-quit', 'quit', 'window-all-closed'] as const) app.on(n as 'quit', () => { trace(n); });
+process.on('exit', () => { trace('exit'); });
 app.on('second-instance', (_e, argv) => {
   // Opened again while it was still closing: it comes back as soon as this one ends.
   if (leaving) { const u = linkIn(argv); app.relaunch({ ...(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {}), args: [...(app.isPackaged ? [] : [app.getAppPath()]), ...(u ? [u] : [])] }); app.exit(0); return; }
@@ -225,12 +228,12 @@ void app.whenReady().then(async () => {
       if (r) { e.preventDefault(); return; }
     }
     if (leaving) return;
-    leaving = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll();
+    trace('close'); leaving = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll(); trace('saved');
     // Everything is saved by now, so nothing may keep it half closed: the next opening would find it still there.
     web.flushStorageData(); void web.cookies.flushStore().catch(() => { /* it goes on */ });
-    setTimeout(() => { flushAll(); app.exit(0); }, 3000);
+    trace('flushed'); setTimeout(() => { trace('forced'); flushAll(); app.exit(0); }, 3000);
   });
-  win.on('closed', () => { app.quit(); }); app.on('window-all-closed', () => { app.quit(); });
+  win.on('closed', () => { trace('closed'); app.quit(); }); app.on('window-all-closed', () => { app.quit(); });
   app.on('before-quit', () => { flushAll(); speech.close(); });
 
   await win.loadURL('manwe://app/'); win.show();
