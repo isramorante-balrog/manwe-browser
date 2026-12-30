@@ -1,0 +1,62 @@
+{
+  "name": "manwe-browser",
+  "productName": "Manwe",
+  "version": "1.0.0",
+  "description": "Free and open source Chromium browser without ads, driven by Claude through your own API key: projects, spending limits, call notes and scheduled tasks.",
+  "license": "MIT",
+  "author": {
+    "name": "isramorante-balrog",
+    "email": "352152428+isramorante-balrog@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/isramorante-balrog/manwe-browser",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/isramorante-balrog/manwe-browser.git"
+  },
+  "main": "dist/main/main.js",
+  "private": true,
+  "type": "module",
+  "desktopName": "manwe-browser.desktop",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p .",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "test:e2e": "node test/e2e/browser.mjs",
+    "test:claude": "node test/e2e/claude.mjs",
+    "test:call": "node test/e2e/call.mjs",
+    "test:packaged": "node test/e2e/packaged.mjs",
+    "dist": "npm run build && electron-builder --publish never",
+    "notices": "node scripts/notices.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource/ibm-plex-sans": "^6.0.2",
+    "@fontsource/jetbrains-mono": "^6.0.2",
+    "@ghostery/adblocker": "^2.20.6",
+    "@ghostery/adblocker-content": "^2.20.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.97.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sherpa-onnx": "^2.0.4",
+    "tldts-experimental": "^7.6.10",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "unbzip2-stream": "^1.4.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,40 @@
+# Builds, checks and publishes the installers. A tag such as v1.0.0 publishes; a manual run only builds.
+# macOS goes apart because GitHub often has no free machine: Windows and Linux do not wait for it.
+name: Release
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  windows:
+    uses: ./.github/workflows/build.yml
+    with: { os: windows-latest, exe: "release/win-unpacked/Manwe.exe" }
+  linux:
+    uses: ./.github/workflows/build.yml
+    with: { os: ubuntu-22.04, exe: release/linux-unpacked/manwe-browser, run: xvfb-run -a }
+  macos:
+    uses: ./.github/workflows/build.yml
+    # Intel machines build both files. CI covers Apple Silicon.
+    with: { os: macos-15-intel, exe: "release/mac/Manwe.app/Contents/MacOS/Manwe" }
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true, pattern: "installers-[LW]*" }
+      - run: bash scripts/publish.sh "$GITHUB_REF_NAME" files
+  publish-macos:
+    if: github.ref_type == 'tag'
+    needs: [macos, publish]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: files, name: installers-macOS }
+      - run: bash scripts/publish.sh "$GITHUB_REF_NAME" files

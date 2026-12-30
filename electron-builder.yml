@@ -1,0 +1,44 @@
+appId: io.github.isramorante.manwe
+productName: Manwe
+copyright: Copyright © 2026 Manwë contributors
+directories: { output: release, buildResources: build }
+files:
+  - dist/**
+  - package.json
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
+  - "!node_modules/**"
+  - "!**/*.{pdb,map}"
+npmRebuild: false
+electronLanguages: [es, es-419, en-US]
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+artifactName: Manwe-${version}-${os}-${arch}.${ext}
+publish: null
+protocols: [{ name: Web, schemes: [http, https] }]
+win:
+  target:
+    - { target: nsis, arch: [x64, arm64] }
+    - { target: zip, arch: [x64] }
+nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, buildUniversalInstaller: false }
+mac:
+  category: public.app-category.productivity
+  identity: "-"
+  extendInfo:
+    NSCameraUsageDescription: Los sitios que tú permitas pueden usar la cámara. Sites you allow can use the camera.
+    NSMicrophoneUsageDescription: Para tus llamadas y para transcribirlas cuando lo pides. For your calls, and to transcribe them when you ask.
+    NSLocationUsageDescription: Los sitios que tú permitas pueden saber dónde estás. Sites you allow can know where you are.
+    NSAudioCaptureUsageDescription: Para compartir el sonido de una pestaña cuando lo pides. To share the sound of a tab when you ask.
+  target:
+    - { target: dmg, arch: [x64, arm64] }
+linux:
+  category: Network
+  maintainer: isramorante-balrog
+  synopsis: Chromium browser without ads, driven by Claude
+  syncDesktopName: true
+  mimeTypes: [x-scheme-handler/http, x-scheme-handler/https, text/html]
+  target: [AppImage, deb]

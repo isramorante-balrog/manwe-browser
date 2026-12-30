@@ -1,0 +1,32 @@
+name: CI
+on:
+  push: { branches: [main, 'claude/**'] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.head_ref || github.ref_name }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env: { RUN: "${{ matrix.os == 'ubuntu-latest' && 'xvfb-run -a -s \"-screen 0 1600x1000x24\"' || '' }}" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: The browser
+        run: eval "$RUN npm run test:e2e"
+      - name: Claude, with a simulated service
+        run: eval "$RUN npm run test:claude"
+      - uses: actions/cache@v5
+        with: { path: speech, key: canary-180m-flash-1 }
+      - name: A call, with the real speech model
+        run: |
+          node scripts/speech-model.mjs speech
+          MANWE_SPEECH="$PWD/speech" MANWE_VOICE="$PWD/speech/en.wav" eval "$RUN npm run test:call"
