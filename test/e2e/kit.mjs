@@ -36,7 +36,14 @@ export async function launch({ env = {}, args = [], data, exe, size } = {}) {
   /** The page of a tab, for the test to look inside. */
   const page = url => until(() => app.windows().find(w => w.url().includes(url)), `a page with ${url}`);
   const open = async url => { await call('tab:go', url); await until(async () => { const s = await shape(), t = s.tabs.find(x => x.id === s.active); return t.url.startsWith(url) && !t.loading; }, `open ${url}`); return page(url); };
-  const close = async () => { const p = app.process(); await app.evaluate(({ dialog, app: a }) => { dialog.showMessageBoxSync = () => 0; a.quit(); }).catch(() => {}); await Promise.race([new Promise(ok => p.exitCode !== null ? ok() : p.once('exit', ok)), wait(8000)]); if (p.exitCode === null) p.kill('SIGKILL'); if (!data) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
+  const close = async () => { const p = app.process(); if (p.exitCode !== null || p.signalCode) return; const over = new Promise(ok => { p.once('exit', ok); });
+    void app.evaluate(({ dialog, app: a }) => { dialog.showMessageBoxSync = () => 0; a.quit(); }).catch(() => {}); await Promise.race([over, wait(8000)]);
+    if (p.exitCode === null) {
+      // What was still open tells why.
+      const left = await Promise.race([app.evaluate(({ BrowserWindow, webContents }) => ({ windows: BrowserWindow.getAllWindows().length, pages: webContents.getAllWebContents().map(c => `${c.getType()} ${c.getURL()} ${c.isLoading()}`) })).catch(String), wait(2000)]);
+      console.error(`  SLOW to close: ${JSON.stringify(left) ?? 'no answer'}\n${log.join('').slice(-1500)}`); process.exitCode = 1; p.kill('SIGKILL'); await Promise.race([over, wait(3000)]);
+    }
+    if (!data) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
   return { app, ui, call, boot, shape, page, open, close, dir, downloads, log, errors };
 }
 let n = 0;

@@ -1,7 +1,7 @@
 # Repeats the closing of the browser on one system, to find what happens only now and then.
 name: Closing
 on:
-  push: { branches: ['claude/**'], paths: [test/e2e/closing.mjs, .github/workflows/closing.yml] }
+  push: { branches: ['claude/**'], paths: [test/e2e/closing.mjs, test/e2e/kit.mjs, .github/workflows/closing.yml] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -15,4 +15,6 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: node test/e2e/closing.mjs 40
+      - run: node test/e2e/closing.mjs 10
+      - shell: bash
+        run: bad=0; for i in $(seq 14); do timeout 60 node test/e2e/browser.mjs > out.txt 2>&1 || { bad=1; cat out.txt; }; done; exit $bad
