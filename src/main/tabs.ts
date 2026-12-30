@@ -81,7 +81,7 @@ export class Tabs {
     w.on('did-fail-load', (_e, code, text, url, main) => {
       if (!main || code === -3) return;
       // Typed without a scheme and with no https there: the old protocol gets a chance.
-      if (t.typed && !/^https?:/i.test(t.typed) && url.startsWith('https://') && [-102, -107, -118, -324, -101].includes(code)) { const u = url.replace(/^https/, 'http'); t.typed = undefined; this.go(t, u); return; }
+      if (t.typed && !/^https?:/i.test(t.typed) && url.startsWith('https://') && [-102, -107, -118, -324, -101].includes(code)) { const u = url.replace(/^https/, 'http'), was = t.url; t.typed = undefined; setImmediate(() => { if (this.list.includes(t) && t.url === was) this.go(t, u); }); return; }
       const cert = code <= -200 && code > -300;
       t.error = { code: cert ? 'cert' : ERRORS[code] ?? text, url, cert }; t.url = url; t.loading = false; this.place(); this.tell();
     });

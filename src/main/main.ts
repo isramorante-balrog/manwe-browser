@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { pathToFileURL } from 'node:url';
 import { hostOf, inSites, isWeb } from '../shared/address.ts';
 import { DEFAULTS, type Attachment, type Bookmark, type Chat, type Download, type Helper, type Inner, type Money, type PromptAnswer, type Settings, type Task, type Visit } from '../shared/types.ts';
@@ -221,10 +222,11 @@ void app.whenReady().then(async () => {
 
   /* ---------- the end ---------- */
   const leave = async (e: Electron.Event) => {
-    // On Windows, taking the window apart freezes the program now and then (seen in 1 of 60 closings with Electron 45), and nothing
-    // in here can get it out of that. So the window is hidden, the cookies and the storage are written, and the process ends at once.
-    const hard = process.platform === 'win32'; if (hard) { e.preventDefault(); win.hide(); speech.close(); }
-    web.flushStorageData();
+    // On Windows, taking the window apart or hiding it freezes the program now and then (1 of 60 closings with Electron 45), and nothing in
+    // this thread can get it out of that. So the cookies and the storage are written and the process ends with the window as it is, only
+    // transparent. Another thread ends it if even that gets stuck.
+    const hard = process.platform === 'win32'; web.flushStorageData(); const kept = web.cookies.flushStore().catch(() => { /* it goes on */ });
+    if (hard) { e.preventDefault(); new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 2500)", { eval: true }); speech.close(); win.setOpacity(0); }
     const end = () => {
       flushAll(); if (!hard && !again) { app.exit(0); return; }
       if (again) { app.releaseSingleInstanceLock(); spawn(process.env.APPIMAGE ?? process.execPath, again, { detached: true, stdio: 'ignore' }).unref(); }
@@ -232,7 +234,7 @@ void app.whenReady().then(async () => {
     };
     // Elsewhere it closes by itself; this is only for something stuck.
     if (!hard) { setTimeout(end, 3000); return; }
-    await Promise.race([Promise.all([web.cookies.flushStore().catch(() => { /* it goes on */ }), new Promise(ok => setTimeout(ok, 400))]), new Promise(ok => setTimeout(ok, 1500))]); end();
+    await Promise.race([Promise.all([kept, new Promise(ok => setTimeout(ok, 400))]), new Promise(ok => setTimeout(ok, 1500))]); end();
   };
   win.on('close', e => {
     if (!leaving && (claude.busy || call.state.on || downs.busy)) {

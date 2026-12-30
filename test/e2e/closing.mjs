@@ -16,7 +16,7 @@ await test(`it closes soon and opens again, ${times} times`, async () => {
 });
 await test('something stuck does not keep it half closed', async () => {
   const b = await launch({ data }), p = b.app.process(); let gone = 0; p.once('exit', () => { gone = Date.now(); }); const at = Date.now();
-  void b.app.evaluate(({ app, BrowserWindow }) => { app.on('will-quit', e => { e.preventDefault(); }); BrowserWindow.getAllWindows()[0].close(); }).catch(() => {});
+  void b.app.evaluate(({ app, BrowserWindow }) => { app.on('will-quit', e => { e.preventDefault(); }); if (process.platform === 'win32') BrowserWindow.getAllWindows()[0].on('close', () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20000); }); BrowserWindow.getAllWindows()[0].close(); }).catch(() => {});
   while (!gone && Date.now() - at < 12000) await wait(20);
   if (!gone) p.kill('SIGKILL'); assert.ok(gone && gone - at < 6000, `${gone - at} ms`);
   let c = await launch({ data }); assert.ok((await c.shape()).tabs.length);
