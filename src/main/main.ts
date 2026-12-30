@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, session, shell, type MenuItemConstructorOptions, type Session } from 'electron';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hostOf, inSites, isWeb } from '../shared/address.ts';
@@ -29,13 +30,10 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 const file = (n: string) => path.join(app.getPath('userData'), n);
 const linkIn = (argv: string[]) => argv.slice(1).find(a => isWeb(a) && URL.canParse(a));
 let win: BrowserWindow, tabs: Tabs, pending = linkIn(process.argv);
-let leaving = false;
-const trace = (t: string) => { if (!app.isPackaged && process.env.MANWE_TRACE) writeSync(2, `TRACE ${Date.now() % 1e6} ${t}\n`); };
-for (const n of ['before-quit', 'will-quit', 'quit', 'window-all-closed'] as const) app.on(n as 'quit', () => { trace(n); });
-process.on('exit', () => { trace('exit'); });
+let leaving = false, again: string[] | undefined;
 app.on('second-instance', (_e, argv) => {
   // Opened again while it was still closing: it comes back as soon as this one ends.
-  if (leaving) { const u = linkIn(argv); app.relaunch({ ...(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {}), args: [...(app.isPackaged ? [] : [app.getAppPath()]), ...(u ? [u] : [])] }); app.exit(0); return; }
+  if (leaving) { again = [...(app.isPackaged ? [] : [app.getAppPath()]), ...[linkIn(argv)].filter(u => u !== undefined)]; return; }
   if (!win || win.isDestroyed()) { pending ??= linkIn(argv); return; }
   if (win.isMinimized()) win.restore(); win.focus(); const u = linkIn(argv); if (u) tabs.open({ url: u }); });
 app.on('open-url', (e, u) => { e.preventDefault(); if (tabs) tabs.open({ url: u }); else pending = u; });
@@ -222,18 +220,31 @@ void app.whenReady().then(async () => {
   menu();
 
   /* ---------- the end ---------- */
+  const leave = async (e: Electron.Event) => {
+    // On Windows, taking the window apart freezes the program now and then (seen in 1 of 60 closings with Electron 45), and nothing
+    // in here can get it out of that. So the window is hidden, the cookies and the storage are written, and the process ends at once.
+    const hard = process.platform === 'win32'; if (hard) { e.preventDefault(); win.hide(); speech.close(); }
+    web.flushStorageData();
+    const end = () => {
+      flushAll(); if (!hard && !again) { app.exit(0); return; }
+      if (again) { app.releaseSingleInstanceLock(); spawn(process.env.APPIMAGE ?? process.execPath, again, { detached: true, stdio: 'ignore' }).unref(); }
+      process.kill(process.pid, 'SIGKILL');
+    };
+    // Elsewhere it closes by itself; this is only for something stuck.
+    if (!hard) { setTimeout(end, 3000); return; }
+    await Promise.race([Promise.all([web.cookies.flushStore().catch(() => { /* it goes on */ }), new Promise(ok => setTimeout(ok, 400))]), new Promise(ok => setTimeout(ok, 1500))]); end();
+  };
   win.on('close', e => {
     if (!leaving && (claude.busy || call.state.on || downs.busy)) {
       const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: [L('Cerrar', 'Close'), L('Seguir', 'Stay')], defaultId: 1, cancelId: 1, message: L('¿Cerrar Manwë?', 'Close Manwë?'), detail: L('Hay una tarea de Claude, una llamada o una descarga en marcha, y se detendrá.', 'A task of Claude, a call or a download is running, and it will stop.') });
       if (r) { e.preventDefault(); return; }
     }
-    if (leaving) return;
-    trace('close'); leaving = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll(); trace('saved');
-    // Everything is saved by now, so nothing may keep it half closed: the next opening would find it still there.
-    web.flushStorageData(); void web.cookies.flushStore().catch(() => { /* it goes on */ });
-    trace('flushed'); setTimeout(() => { trace('forced'); flushAll(); app.exit(0); }, 3000);
+    if (leaving) { if (process.platform === 'win32') e.preventDefault(); return; }
+    leaving = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll();
+    void leave(e);
   });
-  win.on('closed', () => { trace('closed'); app.quit(); }); app.on('window-all-closed', () => { app.quit(); });
+  win.on('closed', () => { app.quit(); }); app.on('window-all-closed', () => { app.quit(); });
+  app.on('will-quit', () => { if (again) app.relaunch({ ...(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {}), args: again }); });
   app.on('before-quit', () => { flushAll(); speech.close(); });
 
   await win.loadURL('manwe://app/'); win.show();
