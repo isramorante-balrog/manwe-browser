@@ -221,12 +221,16 @@ void app.whenReady().then(async () => {
   menu();
 
   /* ---------- the end ---------- */
+  /** Chromium writes the key that opens the cookies and the API key only some seconds after making it. Until then it must end by itself. */
+  const sealed = () => { try { return !!(JSON.parse(readFileSync(file('Local State'), 'utf8')) as { os_crypt?: { encrypted_key?: string } }).os_crypt?.encrypted_key; } catch { return false; } };
+  let hard = false;
   const leave = async (e: Electron.Event) => {
     // On Windows, taking the window apart or hiding it freezes the program now and then (1 of 60 closings with Electron 45), and nothing in
     // this thread can get it out of that. So the cookies and the storage are written and the process ends with the window as it is, only
     // transparent. Another thread ends it if even that gets stuck.
-    const hard = process.platform === 'win32'; web.flushStorageData(); const kept = web.cookies.flushStore().catch(() => { /* it goes on */ });
-    if (hard) { e.preventDefault(); new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 2500)", { eval: true }); speech.close(); win.setOpacity(0); }
+    hard = process.platform === 'win32' && sealed(); web.flushStorageData(); const kept = web.cookies.flushStore().catch(() => { /* it goes on */ });
+    if (process.platform === 'win32') new Worker(`setTimeout(() => process.kill(process.pid, 'SIGKILL'), ${hard ? 2500 : 6000})`, { eval: true });
+    if (hard) { e.preventDefault(); speech.close(); win.setOpacity(0); }
     const end = () => {
       flushAll(); if (!hard && !again) { app.exit(0); return; }
       if (again) { app.releaseSingleInstanceLock(); spawn(process.env.APPIMAGE ?? process.execPath, again, { detached: true, stdio: 'ignore' }).unref(); }
@@ -241,7 +245,7 @@ void app.whenReady().then(async () => {
       const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: [L('Cerrar', 'Close'), L('Seguir', 'Stay')], defaultId: 1, cancelId: 1, message: L('¿Cerrar Manwë?', 'Close Manwë?'), detail: L('Hay una tarea de Claude, una llamada o una descarga en marcha, y se detendrá.', 'A task of Claude, a call or a download is running, and it will stop.') });
       if (r) { e.preventDefault(); return; }
     }
-    if (leaving) { if (process.platform === 'win32') e.preventDefault(); return; }
+    if (leaving) { if (hard) e.preventDefault(); return; }
     leaving = true; claude.stopAll(); last.value = { tabs: S().restore ? tabs.session() : [], box: win.getNormalBounds(), max: win.isMaximized() }; last.now(); flushAll();
     void leave(e);
   });
